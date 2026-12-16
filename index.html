@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IT Maintenance Report - PC Cleaning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8">
+  <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+    <div class="bg-[#00215b] p-6 text-white">
+      <h1 class="text-xl font-bold">PC Cleaning Maintenance Report</h1>
+      <p class="text-sm text-slate-300">Form Pelaporan & Bukti Pembersihan Perangkat IT</p>
+    </div>
+
+    <form id="maintenanceForm" class="p-6 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Asset Tag / Nama PC *</label>
+          <input type="text" id="assetTag" required placeholder="Contoh: FO-PC-02"
+            class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-blue-600 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Departemen *</label>
+          <select id="departemen" required
+            class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-blue-600 focus:outline-none">
+            <option value="">-- Pilih Departemen --</option>
+            <option value="Front Office">Front Office</option>
+            <option value="Accounting">Accounting</option>
+            <option value="HRD">HRD</option>
+            <option value="F&B Service">F&B Service</option>
+            <option value="Housekeeping">Housekeeping</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Sales & Marketing">Sales & Marketing</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Nama Teknisi / PIC *</label>
+        <input type="text" id="teknisi" required placeholder="Nama teknisi yang bertugas"
+          class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-blue-600 focus:outline-none">
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-2">Checklist Pembersihan *</label>
+        <div class="grid grid-cols-2 gap-2 text-sm text-slate-700">
+          <label class="flex items-center space-x-2">
+            <input type="checkbox" name="checklist" value="Blowing Debu Casing & Fan" checked class="rounded text-blue-600">
+            <span>Blowing Debu & Fan</span>
+          </label>
+          <label class="flex items-center space-x-2">
+            <input type="checkbox" name="checklist" value="Pembersihan RAM & Slot" checked class="rounded text-blue-600">
+            <span>Bersihkan Pin RAM</span>
+          </label>
+          <label class="flex items-center space-x-2">
+            <input type="checkbox" name="checklist" value="Ganti Thermal Paste" class="rounded text-blue-600">
+            <span>Ganti Thermal Paste</span>
+          </label>
+          <label class="flex items-center space-x-2">
+            <input type="checkbox" name="checklist" value="Cable Management & Layar" checked class="rounded text-blue-600">
+            <span>Rapikan Kabel & Monitor</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Kondisi Akhir *</label>
+          <select id="kondisi" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm">
+            <option value="Normal / Bersih">Normal / Bersih</option>
+            <option value="Perlu Penggantian Part">Perlu Penggantian Part</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Upload Foto Bukti PC *</label>
+          <input type="file" id="photoInput" accept="image/*" capture="environment" required
+            class="mt-1 w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+        </div>
+      </div>
+
+      <!-- Preview Foto -->
+      <div id="previewContainer" class="hidden">
+        <p class="text-xs text-slate-500 mb-1">Preview Foto:</p>
+        <img id="photoPreview" class="h-40 rounded-lg border object-cover" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Catatan Tambahan</label>
+        <textarea id="catatan" rows="2" placeholder="Opsional: misal kipas PSU agak berisik..."
+          class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:border-blue-600 focus:outline-none"></textarea>
+      </div>
+
+      <button type="submit" id="submitBtn"
+        class="w-full bg-[#00215b] hover:bg-blue-900 text-white font-semibold py-3 rounded-lg transition">
+        Kirim Laporan Maintenance
+      </button>
+    </form>
+
+    <div id="statusMsg" class="hidden mx-6 mb-6 p-4 rounded-lg text-sm"></div>
+  </div>
+
+  <script>
+    const GAS_WEB_APP_URL = "GANTI_DENGAN_WEB_APP_URL_ANDA";
+    let compressedBase64 = "";
+    let fileName = "";
+
+    // Kompresi gambar otomatis sebelum upload agar cepat & hemat kuota Drive
+    document.getElementById('photoInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      fileName = file.name;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 1024;
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          compressedBase64 = dataUrl.split(',')[1];
+
+          document.getElementById('photoPreview').src = dataUrl;
+          document.getElementById('previewContainer').classList.remove('hidden');
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('maintenanceForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      const statusMsg = document.getElementById('statusMsg');
+
+      const checkedItems = Array.from(document.querySelectorAll('input[name="checklist"]:checked'))
+        .map(cb => cb.value).join(', ');
+
+      const payload = {
+        assetTag: document.getElementById('assetTag').value.trim(),
+        departemen: document.getElementById('departemen').value,
+        teknisi: document.getElementById('teknisi').value.trim(),
+        checklist: checkedItems,
+        kondisi: document.getElementById('kondisi').value,
+        catatan: document.getElementById('catatan').value.trim(),
+        photoBase64: compressedBase64,
+        photoName: fileName,
+        photoType: "image/jpeg"
+      };
+
+      btn.disabled = true;
+      btn.textContent = "Mengunggah Foto & Menyimpan...";
+      statusMsg.classList.add('hidden');
+
+      try {
+        const response = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+
+        if (result.status === "success") {
+          statusMsg.className = "mx-6 mb-6 p-4 rounded-lg text-sm bg-green-100 text-green-800 border border-green-300";
+          statusMsg.innerHTML = `<strong>Berhasil!</strong> ID Laporan: <b>${result.reportId}</b>.<br>
+            <a href="${result.photoUrl}" target="_blank" class="underline font-semibold">Lihat Bukti Foto di Drive</a>`;
+          document.getElementById('maintenanceForm').reset();
+          document.getElementById('previewContainer').classList.add('hidden');
+          compressedBase64 = "";
+        } else {
+          throw new Error(result.message);
+        }
+      } catch (err) {
+        statusMsg.className = "mx-6 mb-6 p-4 rounded-lg text-sm bg-red-100 text-red-800 border border-red-300";
+        statusMsg.textContent = "Gagal menyimpan laporan: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Kirim Laporan Maintenance";
+        statusMsg.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
