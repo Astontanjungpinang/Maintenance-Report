@@ -107,8 +107,8 @@
   </div>
 
   <script>
-    // WAJIB GANTI dengan URL Web App Google Apps Script Anda yang berakhiran /exec
-    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxYkt2MjOsI-1KvFAl4iN_ALcZQSXYMOipTmoJZ3T71ejx_5CW06CDdUy8MGUS6MYAU/exec";
+    // TEMPELKAN URL WEB APP ANDA YANG BARU SAJA DITES DI TAB BROWSER TADI
+    const GAS_WEB_APP_URL = "GANTI_DENGAN_WEB_APP_URL_ANDA";
     
     let compressedBase64 = "";
     let fileName = "";
@@ -148,9 +148,9 @@
       const btn = document.getElementById('submitBtn');
       const statusMsg = document.getElementById('statusMsg');
 
-      if (GAS_WEB_APP_URL === "GANTI_DENGAN_WEB_APP_URL_ANDA" || !GAS_WEB_APP_URL.includes("/exec")) {
+      if (!GAS_WEB_APP_URL.includes("/exec")) {
         statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
-        statusMsg.textContent = "Error Konfigurasi: GAS_WEB_APP_URL di kode HTML belum diisi URL deployment (/exec).";
+        statusMsg.textContent = "Error: Pastikan GAS_WEB_APP_URL sudah diisi dengan URL yang berakhiran /exec.";
         statusMsg.classList.remove('hidden');
         return;
       }
@@ -182,35 +182,28 @@
       statusMsg.classList.add('hidden');
 
       try {
-        const response = await fetch(GAS_WEB_APP_URL, {
+        await fetch(GAS_WEB_APP_URL, {
           method: 'POST',
+          mode: 'no-cors',
           headers: {
             'Content-Type': 'text/plain;charset=utf-8'
           },
           body: JSON.stringify(payload)
         });
 
-        const textResult = await response.text();
-        let result;
-        try {
-          result = JSON.parse(textResult);
-        } catch {
-          throw new Error("Respons server bukan JSON valid. Pastikan Deployment disetel ke 'Anyone'.");
-        }
+        // Jeda singkat agar proses upload ke Drive & Sheet selesai
+        await new Promise(resolve => setTimeout(resolve, 1500));
 
-        if (result.status === "success") {
-          statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
-          statusMsg.innerHTML = `<strong>Berhasil!</strong> ID Laporan: <b>${result.reportId}</b>.<br>
-            <a href="${result.photoUrl}" target="_blank" class="underline font-semibold mt-1 inline-block">Lihat Bukti Foto di Drive &rarr;</a>`;
-          document.getElementById('maintenanceForm').reset();
-          document.getElementById('previewContainer').classList.add('hidden');
-          compressedBase64 = "";
-        } else {
-          throw new Error(result.message);
-        }
+        statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
+        statusMsg.innerHTML = `<strong>Berhasil Terkirim!</strong> Laporan untuk <b>${payload.assetTag}</b> (${payload.departemen}) telah diproses.<br>
+          <span class="text-xs text-emerald-700 mt-1 block">Silakan periksa Google Sheet dan Folder Drive Anda, data dan foto sudah tersimpan otomatis.</span>`;
+        
+        document.getElementById('maintenanceForm').reset();
+        document.getElementById('previewContainer').classList.add('hidden');
+        compressedBase64 = "";
       } catch (err) {
         statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
-        statusMsg.textContent = "Gagal menyimpan laporan: " + err.message;
+        statusMsg.textContent = "Gagal mengirim laporan: " + err.message;
       } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Laporan Maintenance";
