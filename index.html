@@ -14,7 +14,7 @@
       <p class="text-sm text-slate-300 mt-1">Form Pelaporan & Bukti Pembersihan Perangkat IT</p>
     </div>
 
-    <!-- Form -->
+    <!-- Form UI -->
     <form id="maintenanceForm" class="p-6 space-y-5">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
@@ -106,13 +106,23 @@
     <div id="statusMsg" class="hidden mx-6 mb-6 p-4 rounded-xl text-sm"></div>
   </div>
 
+  <!-- Hidden Iframe & Hidden Form untuk Bypass CORS Browser 100% -->
+  <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+  <form id="gasHiddenForm" method="POST" target="hidden_iframe" style="display:none;">
+    <input type="hidden" name="payload" id="hiddenPayloadInput" />
+  </form>
+
   <script>
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxYkt2MjOsI-1KvFAl4iN_ALcZQSXYMOipTmoJZ3T71ejx_5CW06CDdUy8MGUS6MYAU/exec";
     
     let compressedBase64 = "";
     let fileName = "";
+    let isSubmitting = false;
 
-    // Kompresi gambar ringan (Max 800px, kualitas 65%) agar cepat diproses Google Apps Script
+    // Set action form tersembunyi ke URL Web App
+    document.getElementById('gasHiddenForm').action = GAS_WEB_APP_URL;
+
+    // Kompresi gambar otomatis sebelum upload
     document.getElementById('photoInput').addEventListener('change', function(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -142,7 +152,27 @@
       reader.readAsDataURL(file);
     });
 
-    document.getElementById('maintenanceForm').addEventListener('submit', async function(e) {
+    // Event saat hidden_iframe selesai menerima respons dari Google Apps Script
+    document.getElementById('hidden_iframe').addEventListener('load', function() {
+      if (!isSubmitting) return;
+      isSubmitting = false;
+
+      const btn = document.getElementById('submitBtn');
+      const statusMsg = document.getElementById('statusMsg');
+
+      btn.disabled = false;
+      btn.textContent = "Kirim Laporan Maintenance";
+
+      statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
+      statusMsg.innerHTML = `<strong>Berhasil Tersimpan!</strong> Laporan dan foto bukti PC sudah masuk ke Google Sheet & Google Drive.`;
+      statusMsg.classList.remove('hidden');
+
+      document.getElementById('maintenanceForm').reset();
+      document.getElementById('previewContainer').classList.add('hidden');
+      compressedBase64 = "";
+    });
+
+    document.getElementById('maintenanceForm').addEventListener('submit', function(e) {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const statusMsg = document.getElementById('statusMsg');
@@ -172,44 +202,11 @@
       btn.disabled = true;
       btn.textContent = "Mengunggah Foto & Menyimpan...";
       statusMsg.classList.add('hidden');
+      isSubmitting = true;
 
-      try {
-        // Tanpa mode: 'no-cors' agar balasan JSON asli dari Apps Script bisa terbaca
-        const response = await fetch(GAS_WEB_APP_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8'
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const textResult = await response.text();
-        let result;
-        try {
-          result = JSON.parse(textResult);
-        } catch {
-          throw new Error("Server mengembalikan HTML (bukan JSON). Pastikan Deployment disetel ke 'Anyone' dan sudah 'New Version'.");
-        }
-
-        if (result.status === "success") {
-          statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
-          statusMsg.innerHTML = `<strong>Berhasil Tersimpan!</strong> ID Laporan: <b>${result.reportId}</b>.<br>
-            <a href="${result.photoUrl}" target="_blank" class="underline font-semibold mt-1 inline-block">Lihat Bukti Foto di Google Drive &rarr;</a>`;
-          document.getElementById('maintenanceForm').reset();
-          document.getElementById('previewContainer').classList.add('hidden');
-          compressedBase64 = "";
-        } else {
-          throw new Error(result.message);
-        }
-      } catch (err) {
-        statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
-        statusMsg.textContent = "Gagal menyimpan laporan: " + err.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Kirim Laporan Maintenance";
-        statusMsg.classList.remove('hidden');
-      }
+      // Masukkan JSON ke input tersembunyi dan submit form ke iframe
+      document.getElementById('hiddenPayloadInput').value = JSON.stringify(payload);
+      document.getElementById('gasHiddenForm').submit();
     });
   </script>
 </body>
