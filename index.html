@@ -107,13 +107,12 @@
   </div>
 
   <script>
-    // TEMPELKAN URL WEB APP ANDA YANG BARU SAJA DITES DI TAB BROWSER TADI
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxYkt2MjOsI-1KvFAl4iN_ALcZQSXYMOipTmoJZ3T71ejx_5CW06CDdUy8MGUS6MYAU/exec";
     
     let compressedBase64 = "";
     let fileName = "";
 
-    // Kompresi gambar otomatis sebelum upload
+    // Kompresi gambar ringan (Max 800px, kualitas 65%) agar cepat diproses Google Apps Script
     document.getElementById('photoInput').addEventListener('change', function(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -124,7 +123,7 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1024;
+          const MAX_WIDTH = 800;
           const scaleSize = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
           canvas.width = img.width * scaleSize;
           canvas.height = img.height * scaleSize;
@@ -132,7 +131,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
           compressedBase64 = dataUrl.split(',')[1];
 
           document.getElementById('photoPreview').src = dataUrl;
@@ -147,13 +146,6 @@
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const statusMsg = document.getElementById('statusMsg');
-
-      if (!GAS_WEB_APP_URL.includes("/exec")) {
-        statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
-        statusMsg.textContent = "Error: Pastikan GAS_WEB_APP_URL sudah diisi dengan URL yang berakhiran /exec.";
-        statusMsg.classList.remove('hidden');
-        return;
-      }
 
       if (!compressedBase64) {
         statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
@@ -182,28 +174,37 @@
       statusMsg.classList.add('hidden');
 
       try {
-        await fetch(GAS_WEB_APP_URL, {
+        // Tanpa mode: 'no-cors' agar balasan JSON asli dari Apps Script bisa terbaca
+        const response = await fetch(GAS_WEB_APP_URL, {
           method: 'POST',
-          mode: 'no-cors',
+          redirect: 'follow',
           headers: {
             'Content-Type': 'text/plain;charset=utf-8'
           },
           body: JSON.stringify(payload)
         });
 
-        // Jeda singkat agar proses upload ke Drive & Sheet selesai
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        const textResult = await response.text();
+        let result;
+        try {
+          result = JSON.parse(textResult);
+        } catch {
+          throw new Error("Server mengembalikan HTML (bukan JSON). Pastikan Deployment disetel ke 'Anyone' dan sudah 'New Version'.");
+        }
 
-        statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
-        statusMsg.innerHTML = `<strong>Berhasil Terkirim!</strong> Laporan untuk <b>${payload.assetTag}</b> (${payload.departemen}) telah diproses.<br>
-          <span class="text-xs text-emerald-700 mt-1 block">Silakan periksa Google Sheet dan Folder Drive Anda, data dan foto sudah tersimpan otomatis.</span>`;
-        
-        document.getElementById('maintenanceForm').reset();
-        document.getElementById('previewContainer').classList.add('hidden');
-        compressedBase64 = "";
+        if (result.status === "success") {
+          statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800 border border-emerald-200";
+          statusMsg.innerHTML = `<strong>Berhasil Tersimpan!</strong> ID Laporan: <b>${result.reportId}</b>.<br>
+            <a href="${result.photoUrl}" target="_blank" class="underline font-semibold mt-1 inline-block">Lihat Bukti Foto di Google Drive &rarr;</a>`;
+          document.getElementById('maintenanceForm').reset();
+          document.getElementById('previewContainer').classList.add('hidden');
+          compressedBase64 = "";
+        } else {
+          throw new Error(result.message);
+        }
       } catch (err) {
         statusMsg.className = "mx-6 mb-6 p-4 rounded-xl text-sm bg-red-50 text-red-800 border border-red-200";
-        statusMsg.textContent = "Gagal mengirim laporan: " + err.message;
+        statusMsg.textContent = "Gagal menyimpan laporan: " + err.message;
       } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Laporan Maintenance";
